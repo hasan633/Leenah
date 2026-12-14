@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f7f2">
+  <title>Event Time Counters</title>
+  <style>
+    :root {
+      color-scheme: light;
+      background: #f7f7f2;
+      color: #20291f;
+      font-family: system-ui, sans-serif;
+      --muted: #596456;
+      --line: #dfe5da;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+    button, input { font: inherit; }
+    [hidden] { display: none !important; }
+
+    .shell {
+      width: min(1090px, calc(100% - 64px));
+      margin-inline: auto;
+      padding: clamp(36px, 7vw, 92px) 0 40px;
+    }
+
+    .masthead { margin-bottom: 30px; }
+    .masthead h1 {
+      margin: 0;
+      font-size: clamp(36px, 6vw, 66px);
+      font-weight: 680;
+      line-height: 1;
+      letter-spacing: -.07em;
+    }
+
+    .masthead p {
+      margin: 13px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    .events { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .event {
+      --accent: #315a45;
+      --tint: #eff6ef;
+      --accent-line: #cfdfd0;
+      min-width: 0;
+      padding: clamp(18px, 3vw, 30px);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: #fff;
+      box-shadow: 0 12px 28px #26362609;
+    }
+
+    .event--second { --accent: #535184; --tint: #f3f1fb; --accent-line: #dcd7f0; }
+
+    .event__head, .event__footer {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 9px 12px;
+    }
+
+    .event h2 {
+      margin: 0;
+      font-size: clamp(23px, 3vw, 31px);
+      font-weight: 680;
+      letter-spacing: -.055em;
+      line-height: 1.1;
+    }
+
+    .event__date {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .status {
+      flex: none;
+      border: 1px solid var(--accent-line);
+      border-radius: 99px;
+      padding: 5px 9px;
+      color: var(--accent);
+      background: var(--tint);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .duration { margin-top: 22px; }
+    .units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .units--totals { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; }
+
+    .unit {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 5px;
+      min-width: 0;
+      padding: 9px 3px;
+      border: 1px solid #e9ede7;
+      border-radius: 9px;
+      background: #f8faf7;
+    }
+
+    .duration .unit { padding-block: 13px; background: var(--tint); border-color: var(--accent-line); }
+
+    .unit__value {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      font-size: clamp(19px, 2.6vw, 28px);
+      font-weight: 670;
+      line-height: 1.05;
+      letter-spacing: -.055em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .duration .unit__value { color: var(--accent); font-size: clamp(27px, 3.7vw, 42px); }
+    .unit__label { color: var(--muted); font-size: 11px; line-height: 1.25; }
+
+    .event__footer { min-height: 36px; margin-top: 13px; align-items: center; }
+    .feedback { color: var(--muted); font-size: 12px; }
+    .copy {
+      min-height: 36px;
+      margin-left: auto;
+      padding: 6px 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--accent);
+      background: white;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .copy:hover { background: var(--tint); }
+    .copy:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .copy-field { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .copy-field input { width: 100%; margin-top: 5px; padding: 7px; border: 1px solid var(--line); border-radius: 6px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    @media (max-width: 760px) {
+      .shell { width: min(520px, calc(100% - 32px)); }
+      .masthead { margin-bottom: 22px; }
+      .events { grid-template-columns: 1fr; gap: 14px; }
+    }
+
+    @media (max-width: 360px) {
+      .shell { width: calc(100% - 24px); }
+      .event { padding: 15px; }
+      .unit__label { font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <h1>Event Time Counters</h1>
+      <p>Track the time since each event.</p>
+    </header>
+
+    <section class="events" aria-label="Event timers">
+      <article class="event" aria-labelledby="first-event">
+        <header class="event__head">
+          <div>
+            <h2 id="first-event">First Event</h2>
+            <p class="event__date"><time datetime="2025-06-12T00:00:00+05:00">12 June 2025</time></p>
+          </div>
+          <span class="status" data-event-status hidden></span>
+        </header>
+      </article>
+
+      <article class="event event--second" aria-labelledby="second-event">
+        <header class="event__head">
+          <div>
+            <h2 id="second-event">Second Event</h2>
+            <p class="event__date"><time datetime="2026-07-19T00:00:00+05:00">19 July 2026</time></p>
+          </div>
+          <span class="status" data-event-status hidden></span>
+        </header>
+      </article>
+    </section>
+    <noscript><p>Enable JavaScript to see the live timers.</p></noscript>
+  </main>
+
+  <template id="event-details">
+    <div class="duration units" role="group" aria-label="Event duration"></div>
+    <div class="units units--totals" role="group" aria-label="Duration totals"></div>
+
+    <div class="event__footer">
+      <span class="feedback" role="status"></span>
+      <button type="button" class="copy">Copy time</button>
+    </div>
+
+    <label class="copy-field" hidden>Copy the selected timer text
+      <input type="text" readonly>
+    </label>
+  </template>
+
+  <template id="unit">
+    <div class="unit">
+      <span class="unit__value"></span>
+      <span class="unit__label"></span>
+    </div>
+  </template>
+
+  <script>
+    "use strict";
+
+    const secondMs = 1000;
+    const weekSeconds = 604800;
+    // Use the same fixed offset as the event timestamps for calendar arithmetic.
+    const eventOffsetMs = 5 * 60 * 60 * secondMs;
+    const dateFormat = new Intl.DateTimeFormat("en-GB", {
+      dateStyle: "long",
+      timeZone: "UTC"
+    });
+    const totalLabels = ["Total years", "Total months", "Total weeks"];
+    const durationLabels = ["Days", "Hours", "Minutes", "Seconds"];
+
+    function calendarDate(timestamp) {
+      return new Date(timestamp + eventOffsetMs);
+    }
+
+    function addMonths(timestamp, months) {
+      const date = calendarDate(timestamp);
+      const day = date.getUTCDate();
+      date.setUTCDate(1);
+      date.setUTCMonth(date.getUTCMonth() + months);
+
+      const lastDay = new Date(date);
+      lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
+      date.setUTCDate(Math.min(day, lastDay.getUTCDate()));
+      return date.getTime() - eventOffsetMs;
+    }
+
+    function splitDays(totalSeconds) {
+      return [
+        Math.floor(totalSeconds / 86400),
+        Math.floor(totalSeconds / 3600) % 24,
+        Math.floor(totalSeconds / 60) % 60,
+        totalSeconds % 60
+      ];
+    }
+
+    function countFullMonths(from, to) {
+      const start = calendarDate(from);
+      const end = calendarDate(to);
+      const months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12
+        + end.getUTCMonth() - start.getUTCMonth();
+      return addMonths(from, months) > to ? months - 1 : months;
+    }
+
+    function buildUnits(container, labels) {
+      const template = document.querySelector("#unit");
+      return labels.map((label) => {
+        const fragment = template.content.cloneNode(true);
+        const number = fragment.querySelector(".unit__value");
+        fragment.querySelector(".unit__label").textContent = label;
+        container.append(fragment);
+        return number;
+      });
+    }
+
+    function showValues(nodes, values, paddedFrom) {
+      nodes.forEach((node, index) => {
+        const value = String(values[index]).padStart(index >= paddedFrom ? 2 : 1, "0");
+        if (node.textContent !== value) node.textContent = value;
+      });
+    }
+
+    function setStatus(node, text) {
+      if (node.textContent !== text) node.textContent = text;
+    }
+
+    function getEventTime(start, now) {
+      const upcoming = now < start;
+      const roundedNow = start + Math.floor((now - start) / secondMs) * secondMs;
+      const from = upcoming ? roundedNow : start;
+      const to = upcoming ? start : roundedNow;
+      const seconds = (to - from) / secondMs;
+      const months = countFullMonths(from, to);
+      return {
+        upcoming,
+        duration: splitDays(seconds),
+        totals: [Math.floor(months / 12), months, Math.floor(seconds / weekSeconds)]
+      };
+    }
+
+    function setupCard(card) {
+      const date = card.querySelector(".event__date time");
+      const start = Date.parse(date.dateTime);
+      const status = card.querySelector("[data-event-status]");
+      status.hidden = false;
+
+      if (!Number.isFinite(start)) {
+        status.textContent = "Invalid date";
+        return null;
+      }
+
+      date.textContent = dateFormat.format(calendarDate(start));
+      card.append(document.querySelector("#event-details").content.cloneNode(true));
+      const duration = buildUnits(card.querySelector(".duration"), durationLabels);
+      const totals = buildUnits(card.querySelector(".units--totals"), totalLabels);
+
+      const copy = card.querySelector(".copy");
+      const title = card.querySelector("h2").textContent;
+      copy.setAttribute("aria-label", "Copy time for " + title);
+      copy.addEventListener("click", () => copyTime(card, title, start));
+
+      return {start, status, duration, totals};
+    }
+
+    async function copyTime(card, title, start) {
+      const {upcoming, duration} = getEventTime(start, Date.now());
+      const parts = duration.map((value, index) => {
+        const label = durationLabels[index].toLowerCase();
+        return value + " " + (value === 1 ? label.slice(0, -1) : label);
+      });
+      const text = title + " — " + (upcoming ? "Starts in " : "Elapsed ") + parts.join(", ");
+      const feedback = card.querySelector(".feedback");
+      const field = card.querySelector(".copy-field");
+      feedback.textContent = "";
+
+      try {
+        await navigator.clipboard.writeText(text);
+        field.hidden = true;
+        feedback.textContent = "Time copied";
+      } catch {
+        const input = field.querySelector("input");
+        field.hidden = false;
+        input.value = text;
+        input.focus();
+        input.select();
+      }
+    }
+
+    const counters = Array.from(document.querySelectorAll(".event"), setupCard).filter(Boolean);
+    let nextTick;
+
+    function tick() {
+      clearTimeout(nextTick);
+      const now = Date.now();
+
+      for (const counter of counters) {
+        const {upcoming, duration, totals} = getEventTime(counter.start, now);
+        setStatus(counter.status, upcoming ? "Starts in" : "Elapsed");
+        showValues(counter.duration, duration, 1);
+        showValues(counter.totals, totals, totalLabels.length);
+      }
+
+      if (!document.hidden && counters.length) {
+        nextTick = setTimeout(tick, secondMs - (Date.now() % secondMs));
+      }
+    }
+
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("pageshow", tick);
+    tick();
+  </script>
+</body>
+</html>
