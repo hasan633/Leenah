@@ -223,31 +223,21 @@
 
     /* Month-complete celebration */
     .event__completion {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      width: fit-content;
-      margin-top: 9px;
-      padding: 7px 11px;
-      border: 1px solid #b8dfc3;
-      border-radius: 999px;
-      background: #eaf8ee;
-      color: #18733a;
-      font-size: 11px;
-      font-weight: 750;
-      line-height: 1.2;
+      margin-top: 10px;
+      padding: 11px 13px;
+      border: 1px solid #f0c3d9;
+      border-radius: 10px;
+      background: #fff6f9;
+      color: #a20d55;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
     }
 
     .event__completion::before {
-      content: "✓";
-      display: grid;
-      place-items: center;
-      width: 15px;
-      height: 15px;
-      border-radius: 50%;
-      background: #18733a;
-      color: #fff;
-      font-size: 10px;
+      content: "⏳";
+      margin-right: 7px;
     }
 
     .sparkle-layer {
@@ -262,25 +252,15 @@
       position: absolute;
       left: var(--x);
       top: var(--y);
-      width: var(--size);
-      height: var(--size);
-      border-radius: 2px;
-      background: #f5c542;
-      box-shadow: 0 0 9px #f5c542, 0 0 18px #ffe7a0;
+      width: auto;
+      height: auto;
+      color: #c1123f;
+      font-size: var(--size);
+      line-height: 1;
+      text-shadow: 0 0 8px #ff8da8, 0 0 16px #ffccd7;
       opacity: 0;
       transform: translate(-50%, -50%) rotate(0deg) scale(.2);
       animation: cst-sparkle-burst var(--duration) ease-out forwards;
-    }
-
-    .sparkle:nth-child(3n) {
-      background: #fff1b8;
-      box-shadow: 0 0 10px #fff1b8, 0 0 20px #f5c542;
-    }
-
-    .sparkle:nth-child(3n + 1) {
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 0 8px #fff, 0 0 17px #f5c542;
     }
 
     @keyframes cst-sparkle-burst {
@@ -591,13 +571,14 @@
       for (let i = 0; i < count; i += 1) {
         const sparkle = document.createElement("span");
         sparkle.className = "sparkle";
+        sparkle.textContent = "🌹";
 
         const angle = Math.random() * Math.PI * 2;
         const distance = 90 + Math.random() * Math.min(window.innerWidth, window.innerHeight) * 0.42;
 
         sparkle.style.setProperty("--x", `${Math.random() * 100}%`);
         sparkle.style.setProperty("--y", `${Math.random() * 100}%`);
-        sparkle.style.setProperty("--size", `${3 + Math.random() * 5}px`);
+        sparkle.style.setProperty("--size", `${13 + Math.random() * 13}px`);
         sparkle.style.setProperty("--move-x", `${Math.cos(angle) * distance}px`);
         sparkle.style.setProperty("--move-y", `${Math.sin(angle) * distance}px`);
         sparkle.style.setProperty("--rotation", `${Math.random() * 720 - 360}deg`);
@@ -617,6 +598,18 @@
       }
 
       return `${months} ${months === 1 ? "Month" : "Months"} Completed`;
+    }
+
+    function formatRemainingTime(milliseconds) {
+      const totalSeconds = Math.max(0, Math.floor(milliseconds / secondMs));
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      return `${days} days ${String(hours).padStart(2, "0")} hrs : ` +
+        `${String(minutes).padStart(2, "0")} min : ` +
+        `${String(seconds).padStart(2, "0")} sec remaining`;
     }
 
     function setupCard(card) {
@@ -664,7 +657,14 @@
         totals,
         milestone: card.querySelector(".event__milestone"),
         completion: card.querySelector(".event__completion"),
-        lastCompletedMonths: countFullMonths(start, Date.now())
+        lastCompletedMonths: (() => {
+          const now = Date.now();
+          const months = countFullMonths(start, now);
+          const anniversary = addMonths(start, months);
+          const anniversaryToday =
+            months >= 1 && now >= anniversary && now < anniversary + dayMs;
+          return anniversaryToday ? months - 1 : months;
+        })()
       };
     }
 
@@ -743,12 +743,18 @@
             getMilestone(counter.start, now);
 
           const completedMonths = countFullMonths(counter.start, now);
-          counter.completion.hidden = completedMonths < 1;
-          counter.completion.textContent =
-            formatCompletedMonths(completedMonths);
+          const nextAnniversary = addMonths(counter.start, completedMonths + 1);
+          const isAnniversaryDay =
+            completedMonths >= 1 &&
+            now >= addMonths(counter.start, completedMonths) &&
+            now < addMonths(counter.start, completedMonths) + dayMs;
 
-          // Celebrate only when a new full month/year is reached.
-          if (completedMonths > counter.lastCompletedMonths) {
+          counter.completion.hidden = false;
+          counter.completion.textContent =
+            formatRemainingTime(nextAnniversary - now);
+
+          // Celebrate only on the exact anniversary day.
+          if (isAnniversaryDay && completedMonths > counter.lastCompletedMonths) {
             triggerSparkles();
           }
 
