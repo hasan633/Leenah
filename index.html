@@ -220,6 +220,88 @@
       color: #c2185b;
     }
 
+
+    /* Month-complete celebration */
+    .event__completion {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      margin-top: 9px;
+      padding: 7px 11px;
+      border: 1px solid #b8dfc3;
+      border-radius: 999px;
+      background: #eaf8ee;
+      color: #18733a;
+      font-size: 11px;
+      font-weight: 750;
+      line-height: 1.2;
+    }
+
+    .event__completion::before {
+      content: "✓";
+      display: grid;
+      place-items: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #18733a;
+      color: #fff;
+      font-size: 10px;
+    }
+
+    .sparkle-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .sparkle {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: var(--size);
+      height: var(--size);
+      border-radius: 2px;
+      background: #f5c542;
+      box-shadow: 0 0 9px #f5c542, 0 0 18px #ffe7a0;
+      opacity: 0;
+      transform: translate(-50%, -50%) rotate(0deg) scale(.2);
+      animation: cst-sparkle-burst var(--duration) ease-out forwards;
+    }
+
+    .sparkle:nth-child(3n) {
+      background: #fff1b8;
+      box-shadow: 0 0 10px #fff1b8, 0 0 20px #f5c542;
+    }
+
+    .sparkle:nth-child(3n + 1) {
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 8px #fff, 0 0 17px #f5c542;
+    }
+
+    @keyframes cst-sparkle-burst {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) rotate(0deg) scale(.2);
+      }
+      15% { opacity: 1; }
+      100% {
+        opacity: 0;
+        transform: translate(
+          calc(-50% + var(--move-x)),
+          calc(-50% + var(--move-y))
+        ) rotate(var(--rotation)) scale(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sparkle { animation-duration: .01ms !important; }
+    }
+
     .sr-only {
       position: absolute;
       width: 1px;
@@ -251,6 +333,8 @@
 </head>
 
 <body>
+  <div class="sparkle-layer" id="sparkle-layer" aria-hidden="true"></div>
+
   <main class="shell">
 
     <header class="masthead">
@@ -307,6 +391,7 @@
 
     <!-- Fourth Row: Milestone Alert -->
     <div class="event__milestone" role="status" aria-live="off"></div>
+    <div class="event__completion" role="status" aria-live="off"></div>
 
     <label class="copy-field" hidden>
       Copy the selected timer text
@@ -493,6 +578,47 @@
       };
     }
 
+
+    function triggerSparkles() {
+      const layer = document.querySelector("#sparkle-layer");
+      if (!layer || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return;
+      }
+
+      layer.replaceChildren();
+
+      const count = 90;
+      for (let i = 0; i < count; i += 1) {
+        const sparkle = document.createElement("span");
+        sparkle.className = "sparkle";
+
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 90 + Math.random() * Math.min(window.innerWidth, window.innerHeight) * 0.42;
+
+        sparkle.style.setProperty("--x", `${Math.random() * 100}%`);
+        sparkle.style.setProperty("--y", `${Math.random() * 100}%`);
+        sparkle.style.setProperty("--size", `${3 + Math.random() * 5}px`);
+        sparkle.style.setProperty("--move-x", `${Math.cos(angle) * distance}px`);
+        sparkle.style.setProperty("--move-y", `${Math.sin(angle) * distance}px`);
+        sparkle.style.setProperty("--rotation", `${Math.random() * 720 - 360}deg`);
+        sparkle.style.setProperty("--duration", `${1.1 + Math.random() * 1.2}s`);
+        sparkle.style.animationDelay = `${Math.random() * 220}ms`;
+
+        layer.append(sparkle);
+      }
+
+      window.setTimeout(() => layer.replaceChildren(), 2800);
+    }
+
+    function formatCompletedMonths(months) {
+      if (months >= 12 && months % 12 === 0) {
+        const years = months / 12;
+        return `${years} ${years === 1 ? "Year" : "Years"} Completed`;
+      }
+
+      return `${months} ${months === 1 ? "Month" : "Months"} Completed`;
+    }
+
     function setupCard(card) {
       const date = card.querySelector(".event__date time");
       const start = Date.parse(date.dateTime);
@@ -536,7 +662,9 @@
         status,
         duration,
         totals,
-        milestone: card.querySelector(".event__milestone")
+        milestone: card.querySelector(".event__milestone"),
+        completion: card.querySelector(".event__completion"),
+        lastCompletedMonths: countFullMonths(start, Date.now())
       };
     }
 
@@ -605,17 +733,26 @@
 
         showValues(counter.totals, totals, 1);
 
-        // Update milestone alert
+        // Update milestone alert and the green completed-month tag.
         if (upcoming) {
-
           counter.milestone.textContent =
             "Your special day is approaching! ❤️";
-
+          counter.completion.hidden = true;
         } else {
-
           counter.milestone.textContent =
             getMilestone(counter.start, now);
 
+          const completedMonths = countFullMonths(counter.start, now);
+          counter.completion.hidden = completedMonths < 1;
+          counter.completion.textContent =
+            formatCompletedMonths(completedMonths);
+
+          // Celebrate only when a new full month/year is reached.
+          if (completedMonths > counter.lastCompletedMonths) {
+            triggerSparkles();
+          }
+
+          counter.lastCompletedMonths = completedMonths;
         }
       }
 
